@@ -10,6 +10,7 @@ A study planner for college students. StudyStack tracks courses and assignments,
 ## Project status
 
 **Sprint 1 (MVP) is complete: 8 user stories, 38 story points.**
+**Sprint 2 (CI/CD) is complete: automated tests and a GitHub Actions pipeline that deploys to Cloud Run.**
 
 | Feature | Status |
 |---|---|
@@ -20,10 +21,11 @@ A study planner for college students. StudyStack tracks courses and assignments,
 | Weekly calendar view and navigation (Schedule, Assignments, Availability) | Done |
 | Docker and docker-compose (backend, frontend, and database start with one command) | Done |
 | Manual deployment to Google Cloud Run with a Cloud SQL database | Done |
+| Automated testing: 53 pytest tests covering the API and the scheduler | Done (Sprint 2) |
+| CI/CD with GitHub Actions: tests on every pull request, automatic deploy to Cloud Run when tests pass on `main` | Done (Sprint 2) |
 | Assignment priority field, spreading work evenly across days | Planned |
 | Marking assignments complete, editing and deleting | Planned |
 | Dashboard of upcoming deadlines and progress | Planned (Sprint 3) |
-| Automated testing and CI/CD with GitHub Actions | Planned (Sprint 2) |
 
 ## Screenshots
 
@@ -56,8 +58,9 @@ The scheduling logic lives in `backend/app/scheduler.py`, separate from the web 
 | Backend | Python, FastAPI, SQLAlchemy |
 | Database | PostgreSQL (16 in docker-compose, Cloud SQL PostgreSQL 18 in the cloud) |
 | Authentication | bcrypt password hashing, JWT tokens |
-| Tests | pytest |
+| Tests | pytest, FastAPI TestClient, in-memory SQLite test database |
 | Containers | Docker, docker-compose |
+| CI/CD | GitHub Actions |
 | Hosting | Google Cloud Run, Artifact Registry, Cloud Build, Cloud SQL |
 | Project management | Jira (stories, epics, sprints) and Confluence (documentation) |
 | AI development tools | Claude (see [AI tool usage](#ai-tool-usage)) |
@@ -98,18 +101,59 @@ The passwords and the secret key in `docker-compose.yml` are for local developme
 
 ## Running the tests
 
-With the stack running:
+The tests do not need Docker or PostgreSQL. Each test gets its own fresh, empty in-memory SQLite database (set up in `backend/tests/conftest.py`), so tests never touch real data.
 
 ```bash
-docker compose exec backend python -m pytest -q
+cd backend
+pip install -r requirements.txt
+python -m pytest -v
 ```
 
-The 22 tests cover free-slot computation (`backend/tests/test_scheduler.py`) and the scheduling algorithm (`backend/tests/test_build_schedule.py`).
+Or, with the Docker stack running: `docker compose exec backend python -m pytest -q`
+
+There are 53 tests:
+
+| File | What it covers |
+|---|---|
+| `test_scheduler.py` | Turning weekly availability blocks into free time slots |
+| `test_build_schedule.py` | The earliest-deadline-first scheduling algorithm, including close deadlines and work that does not fit |
+| `test_health.py` | Health check and a basic register-then-login flow |
+| `test_auth.py` | Registration validation, duplicate and case-insensitive emails, login failures, valid and invalid tokens |
+| `test_courses_assignments.py` | Courses and assignments, duplicates, due-date order, and each user seeing only their own data |
+| `test_availability_schedule.py` | Availability blocks (overlap, touching, delete) and the `/schedule` endpoint |
+
+## CI/CD pipeline
+
+The workflow in `.github/workflows/deploy.yml` runs on GitHub Actions:
+
+```
+Pull request into main  -->  Run backend tests
+                                (pass/fail shown on the pull request)
+
+Merge into main  -->  Run backend tests  -->  Build and deploy to Cloud Run
+                         | fail                  1. Build backend and frontend images
+                         v                       2. Push them to Artifact Registry (tagged with the commit ID)
+                    Deploy is skipped,           3. Deploy both Cloud Run services
+                    the live app is unchanged    4. Health check: fail the run if /health does not answer
+```
+
+- **Tests gate the deploy.** The deploy job only runs after the test job passes, and only on `main`. This was proven in practice: the first pipeline run failed because a dependency (`httpx`) had not been committed, and the deploy was skipped.
+- **Only the image changes on deploy.** Each Cloud Run service keeps its existing settings (database connection, secret key, allowed origins, API address).
+- **Secrets stay out of the code.** GitHub Actions logs in to Google Cloud with a dedicated service account, `github-actions-deployer`, that only has the roles needed to deploy (Cloud Run Admin, Artifact Registry Writer, Service Account User). Its key and the project settings are stored as GitHub repository secrets:
+
+| Secret | Purpose |
+|---|---|
+| `GCP_SA_KEY` | Service account key (JSON) |
+| `GCP_PROJECT_ID` | Google Cloud project ID |
+| `GCP_REGION` | Region, `us-central1` |
 
 ## Project structure
 
 ```
 studystack/
+|-- .github/
+|   `-- workflows/
+|       `-- deploy.yml      CI/CD pipeline: test, build, deploy, health check
 |-- backend/
 |   |-- app/
 |   |   |-- main.py         API endpoints and login check
@@ -118,7 +162,10 @@ studystack/
 |   |   |-- security.py     Password hashing and JWT tokens
 |   |   |-- scheduler.py    Free slots and the scheduling algorithm
 |   |   `-- database.py     Database connection
-|   |-- tests/              Unit tests for the scheduler
+|   |-- tests/
+|   |   |-- conftest.py     Test client and in-memory test database
+|   |   `-- test_*.py       Scheduler unit tests and API endpoint tests
+|   |-- pytest.ini          Test settings
 |   |-- Dockerfile
 |   `-- requirements.txt
 |-- frontend/
@@ -160,7 +207,7 @@ Settings come from environment variables, so no addresses or secrets are written
 
 ## Deployment to Google Cloud Run (manual)
 
-The first deployment was done by hand from Cloud Shell. Replace `PROJECT_ID` with your project ID.
+Deployments now happen automatically through the [CI/CD pipeline](#cicd-pipeline). The steps below are how the first deployment was set up by hand from Cloud Shell, and they are still needed once for a new Google Cloud project. Replace `PROJECT_ID` with your project ID.
 
 1. Create a project and enable the APIs: `gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com sqladmin.googleapis.com`
 2. Create an image repository:
@@ -213,10 +260,14 @@ The first deployment was done by hand from Cloud Shell. Replace `PROJECT_ID` wit
 | #6 | MDT-31: Weekly schedule generator |
 | #7 | MDT-43: Initial Cloud Run deployment |
 | #8 | MDT-13: Basic navigation |
+| #9 | MDT-47: Automated testing |
+| #10 | MDT-51: CI/CD pipeline with GitHub Actions |
+
+Since Sprint 2, every pull request into `main` must pass the automated tests, shown as a check on the pull request, before it is merged.
 
 ## AI tool usage
 
-I used Claude as a pair programmer throughout Sprint 1. It drafted code and setup steps. I ran everything, tested each piece, and decided what to keep. Each use is also logged, with dates, on the Confluence page **AI Tool Usage Log**.
+I used Claude as a pair programmer throughout Sprints 1 and 2. It drafted code and setup steps. I ran everything, tested each piece, and decided what to keep. Each use is also logged, with dates, on the Confluence page **AI Tool Usage Log**.
 
 | Area | What AI was used for | How I checked and changed it |
 |---|---|---|
@@ -227,8 +278,10 @@ I used Claude as a pair programmer throughout Sprint 1. It drafted code and setu
 | Schedule generator (MDT-31) | Proposed the scheduling approach; wrote the algorithm, tests, endpoint, and calendar view | Approved the approach before any code; calculated a test scenario by hand and compared it with the API result; 22 unit tests |
 | Navigation (MDT-13) | Pointed out the Jira subtasks assumed React and adapted them to plain JavaScript; wrote the views and navbar | Tested view switching, back, refresh, logged-out access, and logout |
 | Cloud deployment (MDT-43) | Step-by-step Google Cloud setup, the configuration changes, and deploy commands | Checked costs before creating the database and set a budget alert; diagnosed the two-addresses CORS problem; replaced a database password that appeared in a screenshot |
+| Automated testing (MDT-47) | Designed the test setup (a fresh in-memory SQLite database per test, swapped in for the real database) and wrote 31 API endpoint tests | Ran the full suite locally (53 passed); reviewed each test against the API's expected status codes; fixed `pytest` not being found on Windows by running `python -m pytest` |
+| CI/CD pipeline (MDT-51) | Wrote the GitHub Actions workflow based on my manual deployment steps, and the service account setup commands | Created the service account and GitHub secrets myself; the first run caught an uncommitted dependency and correctly skipped the deploy; fixed a login failure caused by a badly pasted key by downloading the key file and pasting it from a text editor |
 
-Where AI output needed correcting: the database driver name, the first availability design, the Jira-versus-React mismatch, and browser caching that made a working change look broken.
+Where AI output needed correcting: the database driver name, the first availability design, the Jira-versus-React mismatch, and browser caching that made a working change look broken. In Sprint 2, the AI-suggested way of copying the service account key out of the terminal kept failing, and downloading the key file worked instead.
 
 ## Known limitations and next steps
 
@@ -237,9 +290,11 @@ Where AI output needed correcting: the database driver name, the first availabil
 - Slots earlier today that have already passed are still used.
 - Login tokens are kept in the browser's `localStorage` for simplicity; httpOnly cookies would be safer.
 - Secrets are stored as Cloud Run environment variables; Secret Manager would be better.
-- Next sprint: automated tests and deployment with GitHub Actions.
+- GitHub Actions logs in to Google Cloud with a service account key; Workload Identity Federation would avoid storing a key at all.
+- Tests run against SQLite, while production uses PostgreSQL, so a database-specific difference could slip through.
+- Next sprint (Sprint 3): editing, completing, and deleting assignments, a daily study limit, and a deadline dashboard.
 
 ## Project documentation
 
-- Jira board: https://meredithkoenen.atlassian.net/jira/software/projects/MDT/boards/35/backlog
+- Jira project: https://meredithkoenen.atlassian.net/jira/software/projects/MDT/issues
 - Confluence documentation: https://studystack-moderntech.atlassian.net/wiki/external/OGI0NDZmM2JmNjMzNDc2ZGI0OWEyYzRiNGNkZmExYWY
