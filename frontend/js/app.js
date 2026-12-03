@@ -287,6 +287,8 @@ async function loadAssignments() {
       return;
     }
     renderAssignments(await response.json());
+    // *** NEW *** (MDT-38) adding, editing, completing, or deleting an assignment changes the dashboard too
+    await loadDashboard();
   } catch (error) {
     // Leave the list as it is; the user can refresh
   }
@@ -489,14 +491,14 @@ async function loadSchedule() {
 
 // *** NEW ***
 // ----- Navigation (MDT-14): the part of the web address after "#" picks the view -----
-// *** NEW *** (MDT-18) "settings" added
-const VIEWS = ["schedule", "assignments", "availability", "settings"];
+// *** NEW *** (MDT-18) "settings" added; (MDT-38) "dashboard" added first
+const VIEWS = ["dashboard", "schedule", "assignments", "availability", "settings"];
 
 // *** NEW ***
 function showCurrentView() {
   const requested = window.location.hash.replace("#", "");
-  // Anything unknown falls back to the schedule
-  const current = VIEWS.includes(requested) ? requested : "schedule";
+  // *** NEW *** (MDT-38) anything unknown (or no address) falls back to the dashboard
+  const current = VIEWS.includes(requested) ? requested : "dashboard";
 
   for (const name of VIEWS) {
     document.getElementById("view-" + name).hidden = name !== current;
@@ -508,6 +510,11 @@ function showCurrentView() {
     } else {
       link.removeAttribute("aria-current");
     }
+  }
+
+  // *** NEW *** (MDT-38) refresh the dashboard whenever it is opened, so it always matches the latest data
+  if (current === "dashboard" && getToken()) {
+    loadDashboard();
   }
 }
 
@@ -543,6 +550,12 @@ function showLoggedOutView() {
   coursesById = {};
   // *** NEW *** (MDT-26) don't leave the form in edit mode for the next person who logs in
   stopEditingAssignment();
+  // *** NEW *** (MDT-38)
+  document.getElementById("dashboard-content").hidden = true;
+  document.getElementById("dashboard-empty").hidden = true;
+  for (const id of ["dashboard-overdue-rows", "dashboard-week-rows", "dashboard-later-rows", "dashboard-course-rows"]) {
+    document.getElementById(id).replaceChildren();
+  }
   // *** NEW *** (MDT-18)
   document.getElementById("settings-max-hours").value = "";
   document.getElementById("settings-current").textContent = "";
@@ -884,6 +897,127 @@ scheduleForm.addEventListener("submit", async function (event) {
 
 // *** NEW ***
 // Back, forward, and clicking a link all change the "#" part, which switches the view
+// ----- Deadline dashboard (MDT-38) -----
+
+// *** NEW *** (MDT-38) turns days_left into words
+function describeDaysLeft(daysLeft) {
+  if (daysLeft < -1) return Math.abs(daysLeft) + " days overdue";
+  if (daysLeft === -1) return "1 day overdue";
+  if (daysLeft === 0) return "Due today";
+  if (daysLeft === 1) return "Due tomorrow";
+  return daysLeft + " days left";
+}
+
+// *** NEW *** (MDT-38) fills one dashboard table with assignments
+function fillDashboardRows(tbodyId, items) {
+  const tbody = document.getElementById(tbodyId);
+  tbody.replaceChildren();
+  for (const item of items) {
+    const row = document.createElement("tr");
+    if (item.days_left < 0) {
+      row.classList.add("overdue-row");
+    }
+    const cells = [
+      item.title,
+      item.course_name,
+      item.due_date,
+      describeDaysLeft(item.days_left),
+      item.estimated_hours + " h",
+    ];
+    for (const text of cells) {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      row.appendChild(cell);
+    }
+    tbody.appendChild(row);
+  }
+}
+
+// *** NEW *** (MDT-38) a small progress bar for the course table
+function makeProgressBar(percent) {
+  const bar = document.createElement("div");
+  bar.className = "progress small";
+  const fill = document.createElement("div");
+  fill.className = "progress-fill";
+  fill.style.width = percent + "%";
+  bar.appendChild(fill);
+  return bar;
+}
+
+// *** NEW *** (MDT-38)
+function renderDashboard(data) {
+  const content = document.getElementById("dashboard-content");
+  const empty = document.getElementById("dashboard-empty");
+
+  if (data.total_assignments === 0) {
+    content.hidden = true;
+    empty.hidden = false;
+    return;
+  }
+  content.hidden = false;
+  empty.hidden = true;
+
+  // Summary cards
+  document.getElementById("dashboard-completed").textContent =
+    data.completed_assignments + " of " + data.total_assignments;
+  document.getElementById("dashboard-hours").textContent = data.hours_remaining + " h";
+  document.getElementById("dashboard-week-count").textContent = data.due_this_week.length;
+  document.getElementById("dashboard-overdue-count").textContent = data.overdue.length;
+  // The overdue card turns red only when something is overdue
+  document.getElementById("dashboard-overdue-card").classList.toggle("warning", data.overdue.length > 0);
+
+  // Overall progress bar
+  document.getElementById("dashboard-progress-text").textContent =
+    "Overall progress: " + data.percent_complete + "% of assignments done";
+  document.getElementById("dashboard-progress-fill").style.width = data.percent_complete + "%";
+
+  // Lists of incomplete work, grouped by due date
+  document.getElementById("dashboard-overdue-section").hidden = data.overdue.length === 0;
+  fillDashboardRows("dashboard-overdue-rows", data.overdue);
+
+  document.getElementById("dashboard-week-table").hidden = data.due_this_week.length === 0;
+  document.getElementById("dashboard-week-empty").hidden = data.due_this_week.length !== 0;
+  fillDashboardRows("dashboard-week-rows", data.due_this_week);
+
+  document.getElementById("dashboard-later-section").hidden = data.later.length === 0;
+  fillDashboardRows("dashboard-later-rows", data.later);
+
+  // Progress by course
+  const courseRows = document.getElementById("dashboard-course-rows");
+  courseRows.replaceChildren();
+  for (const course of data.courses) {
+    const row = document.createElement("tr");
+
+    const nameCell = document.createElement("td");
+    nameCell.textContent = course.name;
+    row.appendChild(nameCell);
+
+    const countCell = document.createElement("td");
+    countCell.textContent = course.completed + " of " + course.total;
+    row.appendChild(countCell);
+
+    const barCell = document.createElement("td");
+    const percent = course.total === 0 ? 0 : Math.round((course.completed * 100) / course.total);
+    barCell.appendChild(makeProgressBar(percent));
+    row.appendChild(barCell);
+
+    courseRows.appendChild(row);
+  }
+}
+
+// *** NEW *** (MDT-38)
+async function loadDashboard() {
+  try {
+    // Send the browser's own date, because the server may already be on tomorrow
+    const response = await authFetch("/dashboard?today=" + toIsoDate(new Date()));
+    if (response.ok) {
+      renderDashboard(await response.json());
+    }
+  } catch (error) {
+    // Leave the dashboard as it is; it refreshes the next time it is opened
+  }
+}
+
 // ----- Settings: daily study limit (MDT-18) -----
 
 // *** NEW *** (MDT-18)
