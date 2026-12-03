@@ -432,6 +432,92 @@ def delete_availability_block(
     db.commit()
 
 
+# *** NEW *** (MDT-37)
+@app.get("/dashboard", response_model=schemas.DashboardResponse)
+def get_dashboard(
+    today: date | None = None,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    # today comes from the page (the student's local date); the server may be a day ahead
+    if today is not None and not (date(2000, 1, 1) <= today <= date(2100, 12, 31)):
+        raise HTTPException(
+            status_code=422,
+            detail="Date must be between 2000 and 2100.",
+        )
+    today = today or date.today()
+    week_end = today + timedelta(days=6)
+
+    # Only this user's data
+    assignments = (
+        db.query(models.Assignment)
+        .filter(models.Assignment.user_id == current_user.id)
+        .order_by(models.Assignment.due_date, models.Assignment.id)
+        .all()
+    )
+    courses = (
+        db.query(models.Course)
+        .filter(models.Course.user_id == current_user.id)
+        .order_by(models.Course.name)
+        .all()
+    )
+    course_names = {course.id: course.name for course in courses}
+
+    overdue = []
+    due_this_week = []
+    later = []
+    hours_remaining = 0.0
+
+    for assignment in assignments:
+        if assignment.is_completed:
+            continue
+        hours_remaining += assignment.estimated_hours
+        item = schemas.DashboardAssignment(
+            id=assignment.id,
+            title=assignment.title,
+            course_name=course_names.get(assignment.course_id, "Unknown course"),
+            due_date=assignment.due_date,
+            estimated_hours=assignment.estimated_hours,
+            days_left=(assignment.due_date - today).days,
+        )
+        # Sort each incomplete assignment into one of three groups by its due date
+        if assignment.due_date < today:
+            overdue.append(item)
+        elif assignment.due_date <= week_end:
+            due_this_week.append(item)
+        else:
+            later.append(item)
+
+    total = len(assignments)
+    completed = sum(1 for assignment in assignments if assignment.is_completed)
+    # Whole-number percentage; 0 when there are no assignments yet
+    percent = round(completed * 100 / total) if total else 0
+
+    course_progress = []
+    for course in courses:
+        course_assignments = [a for a in assignments if a.course_id == course.id]
+        course_progress.append(
+            schemas.DashboardCourse(
+                course_id=course.id,
+                name=course.name,
+                completed=sum(1 for a in course_assignments if a.is_completed),
+                total=len(course_assignments),
+            )
+        )
+
+    return schemas.DashboardResponse(
+        today=today,
+        total_assignments=total,
+        completed_assignments=completed,
+        percent_complete=percent,
+        hours_remaining=round(hours_remaining, 2),
+        overdue=overdue,
+        due_this_week=due_this_week,
+        later=later,
+        courses=course_progress,
+    )
+
+
 # *** NEW ***
 def _session_minutes(session) -> int:
     start_minutes = session.start.hour * 60 + session.start.minute
