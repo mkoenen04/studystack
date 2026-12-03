@@ -1,299 +1,362 @@
-<!-- *** NEW *** -->
 <!DOCTYPE html>
+<!-- *** NEW *** (MDT-63) page restyled; every element id that app.js uses is unchanged -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StudyStack</title>
-  <style>
-    table { border-collapse: collapse; margin-top: 8px; }
-    th, td { border: 1px solid #999; padding: 6px 12px; text-align: left; }
-    form div { margin-bottom: 8px; }
-    #schedule-scroll { overflow-x: auto; }
-    #schedule-grid th, #schedule-grid td { vertical-align: top; min-width: 130px; }
-    .session { margin-bottom: 8px; }
-    .overdue { color: crimson; }
-        /* *** NEW *** */
-    #main-nav { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 2px solid #ccc; margin-bottom: 16px; }
-    #main-nav a { text-decoration: none; padding: 4px 8px; color: #1a56c4; }
-    #main-nav a.active { font-weight: bold; border-bottom: 3px solid #1a56c4; }
-    #nav-user { margin-left: auto; }
-    /* *** NEW *** (MDT-26) completed assignments are greyed out and crossed through */
-    tr.completed td.info { color: #888; text-decoration: line-through; }
-    td.actions button { margin-right: 4px; }
-    /* *** NEW *** (MDT-38) dashboard cards and progress bars */
-    .stat-cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
-    .stat-card { border: 1px solid #ccc; border-radius: 6px; padding: 10px 14px; min-width: 150px; }
-    .stat-card .stat-value { font-size: 1.6em; font-weight: bold; }
-    .stat-card .stat-label { color: #555; }
-    .stat-card.warning .stat-value { color: #b00020; }
-    .progress { background: #e6e6e6; border-radius: 4px; height: 14px; width: 100%; max-width: 400px; overflow: hidden; }
-    .progress-fill { background: #2e7d32; height: 100%; width: 0%; }
-    .progress.small { height: 10px; width: 150px; }
-    tr.overdue-row td { color: #b00020; }
-  </style>
+  <title>StudyStack: plan your study week</title>
+  <meta name="description" content="StudyStack tracks your assignments and builds a weekly study plan around the time you actually have.">
+  <!-- Stacked-books logo, also used as the browser tab icon -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='20' width='24' height='7' rx='2' fill='%232b4fd8'/%3E%3Crect x='7' y='12' width='21' height='7' rx='2' fill='%231b2440'/%3E%3Crect x='4' y='4' width='18' height='7' rx='2' fill='%23ffe34d'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>StudyStack</h1>
-  <p>Study planner that tracks assignments and suggests a weekly schedule.</p>
 
   <!-- Shown when logged out -->
   <div id="logged-out-view">
-    <h2>Log in</h2>
-    <form id="login-form">
-      <div>
-        <label for="login-email">Email</label><br>
-        <input type="text" id="login-email" autocomplete="email">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="20" width="24" height="7" rx="2" fill="#2b4fd8"/><rect x="7" y="12" width="21" height="7" rx="2" fill="#1b2440"/><rect x="4" y="4" width="18" height="7" rx="2" fill="#ffe34d"/></svg>
+          StudyStack
+        </span>
       </div>
-      <div>
-        <label for="login-password">Password</label><br>
-        <input type="password" id="login-password" autocomplete="current-password">
-      </div>
-      <button type="submit">Log in</button>
-    </form>
-    <p id="login-message"></p>
+    </header>
 
-    <h2>Create an account</h2>
-    <form id="register-form">
-      <div>
-        <label for="email">Email</label><br>
-        <input type="text" id="email" name="email" autocomplete="email">
+    <main class="welcome">
+      <div class="welcome-text">
+        <h1>Plan your study week around the time you actually have.</h1>
+        <p>Add your assignments and the hours you're free. StudyStack builds a 7-day plan that tackles the earliest deadlines first.</p>
+        <ul class="welcome-points">
+          <li><strong>Built around your real week</strong>Work shifts and practice stay off the plan; only your free time is used.</li>
+          <li><strong>Honest about what fits</strong>If there isn't enough time before a deadline, you'll see exactly how many hours you're short.</li>
+          <li><strong>A limit that protects you</strong>Set the most hours you want to study in a day, and the plan won't go past it.</li>
+        </ul>
       </div>
-      <div>
-        <label for="password">Password (8 to 72 characters)</label><br>
-        <input type="password" id="password" name="password" autocomplete="new-password">
+
+      <div class="auth-panels">
+        <section class="panel">
+          <h3>Log in</h3>
+          <form id="login-form">
+            <div class="field">
+              <label for="login-email">Email</label>
+              <input type="text" id="login-email" autocomplete="email">
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input type="password" id="login-password" autocomplete="current-password">
+            </div>
+            <button type="submit">Log in</button>
+          </form>
+          <p id="login-message" class="message"></p>
+        </section>
+
+        <section class="panel">
+          <h3>New here? Create an account</h3>
+          <form id="register-form">
+            <div class="field">
+              <label for="email">Email</label>
+              <input type="text" id="email" name="email" autocomplete="email">
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <input type="password" id="password" name="password" autocomplete="new-password">
+              <p class="hint">8 to 72 characters</p>
+            </div>
+            <div class="field">
+              <label for="confirm-password">Confirm password</label>
+              <input type="password" id="confirm-password" name="confirm-password" autocomplete="new-password">
+            </div>
+            <button type="submit" class="secondary">Create account</button>
+          </form>
+          <p id="register-message" class="message"></p>
+        </section>
       </div>
-      <div>
-        <label for="confirm-password">Confirm password</label><br>
-        <input type="password" id="confirm-password" name="confirm-password" autocomplete="new-password">
-      </div>
-      <button type="submit">Register</button>
-    </form>
-    <p id="register-message"></p>
+    </main>
   </div>
 
   <!-- Shown when logged in -->
   <div id="logged-in-view" hidden>
-    <!-- *** NEW *** -->
-    <nav id="main-nav">
-      <!-- *** NEW *** (MDT-38) -->
-      <a href="#dashboard" id="nav-dashboard">Dashboard</a>
-      <a href="#schedule" id="nav-schedule">Schedule</a>
-      <a href="#assignments" id="nav-assignments">Assignments</a>
-      <a href="#availability" id="nav-availability">Availability</a>
-      <!-- *** NEW *** (MDT-18) -->
-      <a href="#settings" id="nav-settings">Settings</a>
-      <span id="nav-user">Logged in as <strong id="user-email"></strong></span>
-      <button id="logout-button" type="button">Log out</button>
-    </nav>
-
-    <!-- *** NEW *** (MDT-38) dashboard view: the first page after logging in -->
-    <section id="view-dashboard" class="view">
-      <h2>Dashboard</h2>
-      <p id="dashboard-empty" hidden>No assignments yet. Add your courses and assignments on the <a href="#assignments">Assignments</a> page.</p>
-      <div id="dashboard-content" hidden>
-        <div class="stat-cards">
-          <div class="stat-card">
-            <div class="stat-value" id="dashboard-completed"></div>
-            <div class="stat-label">assignments done</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-value" id="dashboard-hours"></div>
-            <div class="stat-label">hours of work left</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-value" id="dashboard-week-count"></div>
-            <div class="stat-label">due in the next 7 days</div>
-          </div>
-          <div class="stat-card" id="dashboard-overdue-card">
-            <div class="stat-value" id="dashboard-overdue-count"></div>
-            <div class="stat-label">overdue</div>
-          </div>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#dashboard">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="20" width="24" height="7" rx="2" fill="#2b4fd8"/><rect x="7" y="12" width="21" height="7" rx="2" fill="#1b2440"/><rect x="4" y="4" width="18" height="7" rx="2" fill="#ffe34d"/></svg>
+          StudyStack
+        </a>
+        <nav id="main-nav" aria-label="Main">
+          <a href="#dashboard" id="nav-dashboard">Dashboard</a>
+          <a href="#schedule" id="nav-schedule">Schedule</a>
+          <a href="#assignments" id="nav-assignments">Assignments</a>
+          <a href="#availability" id="nav-availability">Availability</a>
+          <a href="#settings" id="nav-settings">Settings</a>
+        </nav>
+        <div class="user-area">
+          <span id="nav-user"><strong id="user-email"></strong></span>
+          <button id="logout-button" type="button" class="secondary small">Log out</button>
         </div>
-
-        <p id="dashboard-progress-text"></p>
-        <div class="progress"><div class="progress-fill" id="dashboard-progress-fill"></div></div>
-
-        <div id="dashboard-overdue-section" hidden>
-          <h3>Overdue</h3>
-          <table>
-            <thead><tr><th>Title</th><th>Course</th><th>Due</th><th>Status</th><th>Hours</th></tr></thead>
-            <tbody id="dashboard-overdue-rows"></tbody>
-          </table>
-        </div>
-
-        <h3>Due in the next 7 days</h3>
-        <p id="dashboard-week-empty" hidden>Nothing due in the next 7 days.</p>
-        <table id="dashboard-week-table" hidden>
-          <thead><tr><th>Title</th><th>Course</th><th>Due</th><th>Status</th><th>Hours</th></tr></thead>
-          <tbody id="dashboard-week-rows"></tbody>
-        </table>
-
-        <div id="dashboard-later-section" hidden>
-          <h3>Coming up later</h3>
-          <table>
-            <thead><tr><th>Title</th><th>Course</th><th>Due</th><th>Status</th><th>Hours</th></tr></thead>
-            <tbody id="dashboard-later-rows"></tbody>
-          </table>
-        </div>
-
-        <h3>Progress by course</h3>
-        <table>
-          <thead><tr><th>Course</th><th>Done</th><th>Progress</th></tr></thead>
-          <tbody id="dashboard-course-rows"></tbody>
-        </table>
       </div>
-    </section>
+    </header>
 
-    <!-- *** NEW *** (MDT-38) the schedule is no longer the first view, so it starts hidden -->
-    <section id="view-schedule" class="view" hidden>
-      <h2>Your weekly study schedule</h2>
-      <form id="schedule-form">
-        <div>
-          <label for="schedule-start">Plan the 7 days starting on</label><br>
-          <input type="date" id="schedule-start">
+    <main>
+      <!-- Dashboard (MDT-38): the first page after logging in -->
+      <section id="view-dashboard" class="view">
+        <h2>Dashboard</h2>
+        <p class="page-intro">What's overdue, what's due soon, and how far along you are.</p>
+        <div id="dashboard-empty" class="panel" hidden>
+          <p class="empty-text">No assignments yet. Add your courses and assignments on the <a href="#assignments">Assignments</a> page, then come back here.</p>
         </div>
-        <button type="submit">Show schedule</button>
-      </form>
-      <p id="schedule-message"></p>
-      <p id="schedule-summary"></p>
-      <div id="schedule-scroll" hidden>
-        <table id="schedule-grid">
-          <thead>
-            <tr id="schedule-header"></tr>
-          </thead>
-          <tbody>
-            <tr id="schedule-body"></tr>
-          </tbody>
-        </table>
-      </div>
-      <div id="schedule-unscheduled-section" hidden>
-        <h3>Didn't fit</h3>
-        <p>These don't fit in your available time before they are due. Add availability or adjust the work.</p>
-        <ul id="schedule-unscheduled"></ul>
-      </div>
-    </section>
+        <div id="dashboard-content" hidden>
+          <div class="stat-strip">
+            <div class="stat">
+              <div class="stat-value" id="dashboard-completed"></div>
+              <div class="stat-label">assignments done</div>
+            </div>
+            <div class="stat">
+              <div class="stat-value" id="dashboard-hours"></div>
+              <div class="stat-label">hours of work left</div>
+            </div>
+            <div class="stat">
+              <div class="stat-value" id="dashboard-week-count"></div>
+              <div class="stat-label">due in the next 7 days</div>
+            </div>
+            <div class="stat" id="dashboard-overdue-card">
+              <div class="stat-value" id="dashboard-overdue-count"></div>
+              <div class="stat-label">overdue</div>
+            </div>
+          </div>
 
-    <!-- *** NEW *** -->
-    <section id="view-assignments" class="view" hidden>
-      <h2>Add a course</h2>
-      <form id="course-form">
-        <div>
-          <label for="course-name">Course name</label><br>
-          <input type="text" id="course-name" placeholder="e.g. Intro to Programming">
-        </div>
-        <button type="submit">Add course</button>
-      </form>
-      <p id="course-message"></p>
+          <div class="panel">
+            <p id="dashboard-progress-text"></p>
+            <div class="progress"><div class="progress-fill" id="dashboard-progress-fill"></div></div>
+          </div>
 
-      <!-- *** NEW *** (MDT-26) the same form is used to add and to edit; the id lets app.js change the heading -->
-      <h2 id="assignment-form-heading">Add an assignment</h2>
-      <form id="assignment-form">
-        <div>
-          <label for="assignment-course">Course</label><br>
-          <select id="assignment-course"></select>
-        </div>
-        <div>
-          <label for="assignment-title">Title</label><br>
-          <input type="text" id="assignment-title" placeholder="e.g. Homework 1">
-        </div>
-        <div>
-          <label for="assignment-due">Due date</label><br>
-          <input type="date" id="assignment-due">
-        </div>
-        <div>
-          <label for="assignment-hours">Estimated hours</label><br>
-          <input type="number" id="assignment-hours" min="0" max="100" step="any">
-        </div>
-        <!-- *** NEW *** (MDT-26) the submit button gets an id, and Cancel only shows while editing -->
-        <button type="submit" id="assignment-submit">Add assignment</button>
-        <button type="button" id="assignment-cancel" hidden>Cancel</button>
-      </form>
-      <p id="assignment-message"></p>
+          <!-- Lists of work get the wide column; course progress sits in the narrow one -->
+          <div class="dashboard-grid">
+            <div>
+              <section id="dashboard-overdue-section" class="panel" hidden>
+                <h3>Overdue</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Title</th><th>Course</th><th>Due</th><th>Status</th><th>Hours</th></tr></thead>
+                    <tbody id="dashboard-overdue-rows"></tbody>
+                  </table>
+                </div>
+              </section>
 
-      <h2>Your assignments</h2>
-      <p id="assignment-empty">No assignments yet.</p>
-      <table id="assignment-table" hidden>
-        <thead>
-          <tr>
-            <th>Title</th>
-            <th>Course</th>
-            <th>Due</th>
-            <th>Estimated hours</th>
-            <!-- *** NEW *** (MDT-26) -->
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="assignment-rows"></tbody>
-      </table>
-    </section>
+              <section class="panel">
+                <h3>Due in the next 7 days</h3>
+                <p id="dashboard-week-empty" class="empty-text" hidden>Nothing due in the next 7 days.</p>
+                <div class="table-wrap">
+                  <table id="dashboard-week-table" hidden>
+                    <thead><tr><th>Title</th><th>Course</th><th>Due</th><th>Status</th><th>Hours</th></tr></thead>
+                    <tbody id="dashboard-week-rows"></tbody>
+                  </table>
+                </div>
+              </section>
 
-    <!-- *** NEW *** -->
-    <section id="view-availability" class="view" hidden>
-      <h2>Weekly availability</h2>
-      <p>Add the times you can study. You can add several blocks on the same day.</p>
-      <form id="availability-form">
-        <div>
-          <label for="availability-day">Day</label><br>
-          <select id="availability-day">
-            <option value="0">Monday</option>
-            <option value="1">Tuesday</option>
-            <option value="2">Wednesday</option>
-            <option value="3">Thursday</option>
-            <option value="4">Friday</option>
-            <option value="5">Saturday</option>
-            <option value="6">Sunday</option>
-          </select>
-        </div>
-        <div>
-          <label for="availability-start">Start time</label><br>
-          <input type="time" id="availability-start">
-        </div>
-        <div>
-          <label for="availability-end">End time</label><br>
-          <input type="time" id="availability-end">
-        </div>
-        <button type="submit">Add time block</button>
-      </form>
-      <p id="availability-message"></p>
+              <section id="dashboard-later-section" class="panel" hidden>
+                <h3>Coming up later</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Title</th><th>Course</th><th>Due</th><th>Status</th><th>Hours</th></tr></thead>
+                    <tbody id="dashboard-later-rows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
 
-      <h3>Your available times</h3>
-      <p id="availability-empty">No availability added yet.</p>
-      <table id="availability-table" hidden>
-        <thead>
-          <tr>
-            <th>Day</th>
-            <th>Start</th>
-            <th>End</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="availability-rows"></tbody>
-      </table>
-    </section>
-
-    <!-- *** NEW *** (MDT-18) settings view -->
-    <section id="view-settings" class="view" hidden>
-      <h2>Settings</h2>
-      <h3>Daily study limit</h3>
-      <p>The most hours the schedule will plan on any one day, even if you have more free time. Leave it empty for no limit.</p>
-      <p id="settings-current"></p>
-      <form id="settings-form">
-        <div>
-          <label for="settings-max-hours">Maximum study hours per day</label><br>
-          <input type="number" id="settings-max-hours" min="0.25" max="24" step="0.25" placeholder="No limit">
+            <section class="panel">
+              <h3>Progress by course</h3>
+              <table class="course-progress">
+                <thead><tr><th>Course</th><th>Done</th></tr></thead>
+                <tbody id="dashboard-course-rows"></tbody>
+              </table>
+            </section>
+          </div>
         </div>
-        <button type="submit">Save limit</button>
-        <button type="button" id="settings-remove">Remove limit</button>
-      </form>
-      <p id="settings-message"></p>
-    </section>
+      </section>
+
+      <!-- Schedule (MDT-31) -->
+      <section id="view-schedule" class="view" hidden>
+        <h2>Your weekly study schedule</h2>
+        <p class="page-intro">A 7-day plan built from your free time, earliest deadlines first.</p>
+        <div class="panel">
+          <form id="schedule-form" class="inline-form">
+            <div class="field">
+              <label for="schedule-start">Plan the 7 days starting on</label>
+              <input type="date" id="schedule-start">
+            </div>
+            <button type="submit" class="secondary">Show schedule</button>
+          </form>
+          <p id="schedule-message" class="message"></p>
+          <p id="schedule-summary"></p>
+          <div id="schedule-scroll" class="table-wrap" hidden>
+            <table id="schedule-grid">
+              <thead>
+                <tr id="schedule-header"></tr>
+              </thead>
+              <tbody>
+                <tr id="schedule-body"></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div id="schedule-unscheduled-section" class="panel" hidden>
+          <h3>Didn't fit</h3>
+          <p>These don't fit in your free time before they're due. Add availability, raise your daily limit, or adjust the estimate.</p>
+          <ul id="schedule-unscheduled"></ul>
+        </div>
+      </section>
+
+      <!-- Assignments (MDT-20, MDT-24) -->
+      <section id="view-assignments" class="view" hidden>
+        <h2>Assignments</h2>
+        <p class="page-intro">Add your courses, then the assignments for each one.</p>
+        <!-- Both forms side by side on top; the list gets the full width underneath -->
+        <div class="form-row">
+            <section class="panel">
+              <h3>Add a course</h3>
+              <form id="course-form">
+                <div class="field">
+                  <label for="course-name">Course name</label>
+                  <input type="text" id="course-name" placeholder="e.g. Intro to Programming">
+                </div>
+                <button type="submit" class="secondary">Add course</button>
+              </form>
+              <p id="course-message" class="message"></p>
+            </section>
+
+            <!-- The same form adds and edits (MDT-26); app.js changes the heading and button -->
+            <section class="panel">
+              <h3 id="assignment-form-heading">Add an assignment</h3>
+              <form id="assignment-form">
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="assignment-course">Course</label>
+                    <select id="assignment-course"></select>
+                  </div>
+                  <div class="field">
+                    <label for="assignment-title">Title</label>
+                    <input type="text" id="assignment-title" placeholder="e.g. Homework 1">
+                  </div>
+                  <div class="field">
+                    <label for="assignment-due">Due date</label>
+                    <input type="date" id="assignment-due">
+                  </div>
+                  <div class="field">
+                    <label for="assignment-hours">Estimated hours</label>
+                    <input type="number" id="assignment-hours" min="0" max="100" step="any">
+                  </div>
+                </div>
+                <div class="button-row">
+                  <button type="submit" id="assignment-submit">Add assignment</button>
+                  <button type="button" id="assignment-cancel" class="secondary" hidden>Cancel</button>
+                </div>
+              </form>
+              <p id="assignment-message" class="message"></p>
+            </section>
+        </div>
+
+          <section class="panel">
+            <h3>Your assignments</h3>
+            <p id="assignment-empty" class="empty-text">No assignments yet. Add a course, then your first assignment.</p>
+            <div class="table-wrap">
+              <table id="assignment-table" hidden>
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Course</th>
+                    <th>Due</th>
+                    <th>Hours</th>
+                    <th>Status</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody id="assignment-rows"></tbody>
+              </table>
+            </div>
+          </section>
+      </section>
+
+      <!-- Availability (MDT-27) -->
+      <section id="view-availability" class="view" hidden>
+        <h2>Weekly availability</h2>
+        <p class="page-intro">Add the times you're free to study each week. You can add several blocks on the same day.</p>
+        <div class="two-column">
+          <section class="panel">
+            <h3>Add a time block</h3>
+            <form id="availability-form">
+              <div class="field">
+                <label for="availability-day">Day</label>
+                <select id="availability-day">
+                  <option value="0">Monday</option>
+                  <option value="1">Tuesday</option>
+                  <option value="2">Wednesday</option>
+                  <option value="3">Thursday</option>
+                  <option value="4">Friday</option>
+                  <option value="5">Saturday</option>
+                  <option value="6">Sunday</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="availability-start">Start time</label>
+                <input type="time" id="availability-start">
+              </div>
+              <div class="field">
+                <label for="availability-end">End time</label>
+                <input type="time" id="availability-end">
+              </div>
+              <button type="submit">Add time block</button>
+            </form>
+            <p id="availability-message" class="message"></p>
+          </section>
+
+          <section class="panel">
+            <h3>Your free times</h3>
+            <p id="availability-empty" class="empty-text">No availability added yet.</p>
+            <div class="table-wrap">
+              <table id="availability-table" hidden>
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody id="availability-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Settings (MDT-18) -->
+      <section id="view-settings" class="view" hidden>
+        <h2>Settings</h2>
+        <p class="page-intro">Adjust how StudyStack plans your week.</p>
+        <section class="panel settings-panel">
+          <h3>Daily study limit</h3>
+          <p>The most hours the schedule will plan on any one day, even if you have more free time. Leave it empty for no limit.</p>
+          <p id="settings-current"></p>
+          <form id="settings-form">
+            <div class="field">
+              <label for="settings-max-hours">Maximum study hours per day</label>
+              <input type="number" id="settings-max-hours" min="0.25" max="24" step="0.25" placeholder="No limit">
+            </div>
+            <div class="button-row">
+              <button type="submit">Save limit</button>
+              <button type="button" id="settings-remove" class="secondary">Remove limit</button>
+            </div>
+          </form>
+          <p id="settings-message" class="message"></p>
+        </section>
+      </section>
+    </main>
   </div>
-
-  <hr>
-  <button id="check-api">Check API connection</button>
-  <p id="api-status">Not checked yet.</p>
 
   <script src="js/config.js"></script>
   <script src="js/app.js"></script>

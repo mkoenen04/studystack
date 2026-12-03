@@ -12,6 +12,9 @@ server {
     }
 
     location / {
+        # *** NEW *** (MDT-63) "no-cache" makes the browser check for a newer file on every visit
+        # (it still reuses its copy if nothing changed), so a new deploy shows up without Ctrl+F5
+        add_header Cache-Control "no-cache";
         try_files $uri $uri/ /index.html;
     }
 }
