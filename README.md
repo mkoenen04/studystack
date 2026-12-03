@@ -342,5 +342,5 @@ Where AI output needed correcting: the database driver name, the first availabil
 
 ## Project documentation
 
-- Jira project: https://meredithkoenen.atlassian.net/jira/software/projects/MDT/issues
-- Confluence space: https://studystack-moderntech.atlassian.net/wiki/spaces/~712020ab0790d8c52c4880a51bff7de3c785c3/overview (sprint logs, sprint reviews and retrospectives, decisions, the AI tool usage log, and issues and fixes)
+- Jira project: https://meredithkoenen.atlassian.net/jira/software/projects/MDT/boards/35
+- Confluence space: https://meredithkoenen.atlassian.net/wiki/spaces/STUDY/pages/852002/StudyStack (sprint logs, sprint reviews and retrospectives, decisions, the AI tool usage log, and issues and fixes)
