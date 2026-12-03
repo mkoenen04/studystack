@@ -18,6 +18,19 @@ class UserResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+# *** NEW *** (MDT-17)
+class SettingsUpdate(BaseModel):
+    # None (or leaving it out) removes the limit; otherwise more than 0 and at most 24 hours
+    max_daily_hours: float | None = Field(default=None, gt=0, le=24)
+
+
+# *** NEW *** (MDT-17)
+class SettingsResponse(BaseModel):
+    max_daily_hours: float | None
+
+    model_config = {"from_attributes": True}
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=72)
@@ -125,5 +138,7 @@ class ScheduleResponse(BaseModel):
     start_date: date
     end_date: date
     scheduled_hours: float
+    # *** NEW *** (MDT-19) the daily limit used for this plan, or None when there is no limit
+    max_daily_hours: float | None = None
     sessions: list[ScheduleSessionResponse]
     unscheduled: list[UnscheduledWorkResponse]

@@ -8,6 +8,8 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func
+# *** NEW *** (MDT-17) used for the startup column migration
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import models, schemas
@@ -38,6 +40,14 @@ DAY_NAMES = [
 async def lifespan(app: FastAPI):
     # Create the database tables on startup if they don't exist yet
     Base.metadata.create_all(bind=engine)
+    # *** NEW *** (MDT-17) create_all never changes a table that already exists, so add the
+    # new users.max_daily_hours column to existing Postgres databases (local and Cloud SQL).
+    # "IF NOT EXISTS" makes this safe to run on every startup.
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE users ADD COLUMN IF NOT EXISTS max_daily_hours DOUBLE PRECISION")
+            )
     yield
 
 
@@ -145,6 +155,26 @@ def login_user(login_in: schemas.LoginRequest, db: Session = Depends(get_db)):
 @app.get("/auth/me", response_model=schemas.UserResponse)
 def read_current_user(current_user: models.User = Depends(get_current_user)):
     # Protected endpoint: only works with a valid token
+    return current_user
+
+
+# *** NEW *** (MDT-17)
+@app.get("/users/me/settings", response_model=schemas.SettingsResponse)
+def read_settings(current_user: models.User = Depends(get_current_user)):
+    return current_user
+
+
+# *** NEW *** (MDT-17)
+@app.put("/users/me/settings", response_model=schemas.SettingsResponse)
+def update_settings(
+    settings_in: schemas.SettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    # Sending null (or leaving the field out) removes the limit
+    current_user.max_daily_hours = settings_in.max_daily_hours
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 
@@ -448,7 +478,13 @@ def get_schedule(
     )
 
     slots = compute_free_slots(blocks, start_date, days=plan_days)
-    result = build_schedule(assignments, slots, start_date)
+    # *** NEW *** (MDT-19) apply the user's daily study limit, if they set one
+    max_daily_minutes = (
+        round(current_user.max_daily_hours * 60)
+        if current_user.max_daily_hours is not None
+        else None
+    )
+    result = build_schedule(assignments, slots, start_date, max_daily_minutes=max_daily_minutes)
 
     assignments_by_id = {assignment.id: assignment for assignment in assignments}
 
@@ -487,6 +523,8 @@ def get_schedule(
         start_date=start_date,
         end_date=start_date + timedelta(days=plan_days - 1),
         scheduled_hours=round(scheduled_minutes / 60, 2),
+        # *** NEW *** (MDT-19)
+        max_daily_hours=current_user.max_daily_hours,
         sessions=sessions,
         unscheduled=unscheduled,
     )

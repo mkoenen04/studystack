@@ -441,6 +441,10 @@ function renderSchedule(data) {
   if (data.unscheduled.length === 0) {
     summaryText += " Everything fits in your available time.";
   }
+  // *** NEW *** (MDT-19) remind the student when the daily limit is shaping the plan
+  if (data.max_daily_hours !== null && data.max_daily_hours !== undefined) {
+    summaryText += " Daily limit: " + data.max_daily_hours + " h per day (change it in Settings).";
+  }
   summary.textContent = summaryText;
 
   // Work that did not fit
@@ -485,7 +489,8 @@ async function loadSchedule() {
 
 // *** NEW ***
 // ----- Navigation (MDT-14): the part of the web address after "#" picks the view -----
-const VIEWS = ["schedule", "assignments", "availability"];
+// *** NEW *** (MDT-18) "settings" added
+const VIEWS = ["schedule", "assignments", "availability", "settings"];
 
 // *** NEW ***
 function showCurrentView() {
@@ -517,6 +522,8 @@ async function showLoggedInView(email) {
   await loadAvailability();
   // *** NEW ***
   await loadSchedule();
+  // *** NEW *** (MDT-18)
+  await loadSettings();
 }
 
 function showLoggedOutView() {
@@ -536,6 +543,10 @@ function showLoggedOutView() {
   coursesById = {};
   // *** NEW *** (MDT-26) don't leave the form in edit mode for the next person who logs in
   stopEditingAssignment();
+  // *** NEW *** (MDT-18)
+  document.getElementById("settings-max-hours").value = "";
+  document.getElementById("settings-current").textContent = "";
+  document.getElementById("settings-message").textContent = "";
 }
 
 async function loadCurrentUser() {
@@ -873,6 +884,89 @@ scheduleForm.addEventListener("submit", async function (event) {
 
 // *** NEW ***
 // Back, forward, and clicking a link all change the "#" part, which switches the view
+// ----- Settings: daily study limit (MDT-18) -----
+
+// *** NEW *** (MDT-18)
+function showCurrentLimit(maxDailyHours) {
+  const current = document.getElementById("settings-current");
+  const input = document.getElementById("settings-max-hours");
+  if (maxDailyHours === null) {
+    current.textContent = "Current limit: none. The schedule can use all of your free time.";
+    input.value = "";
+  } else {
+    current.textContent = "Current limit: " + maxDailyHours + " hours per day.";
+    input.value = maxDailyHours;
+  }
+}
+
+// *** NEW *** (MDT-18)
+async function loadSettings() {
+  try {
+    const response = await authFetch("/users/me/settings");
+    if (response.ok) {
+      const data = await response.json();
+      showCurrentLimit(data.max_daily_hours);
+    }
+  } catch (error) {
+    setMessage(document.getElementById("settings-message"), "Could not reach the server. Is the backend running?", true);
+  }
+}
+
+// *** NEW *** (MDT-18) saves a limit, or removes it when maxDailyHours is null
+async function saveDailyLimit(maxDailyHours) {
+  const message = document.getElementById("settings-message");
+  try {
+    const response = await authFetch("/users/me/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ max_daily_hours: maxDailyHours }),
+    });
+
+    if (response.status === 200) {
+      const data = await response.json();
+      showCurrentLimit(data.max_daily_hours);
+      if (data.max_daily_hours === null) {
+        setMessage(message, "Daily limit removed.", false);
+      } else {
+        setMessage(message, "Saved: at most " + data.max_daily_hours + " hours per day.", false);
+      }
+      // The schedule changes when the limit changes
+      await loadSchedule();
+    } else if (response.status === 422) {
+      setMessage(message, "Enter a number of hours more than 0 and at most 24.", true);
+    } else if (response.status !== 401) {
+      setMessage(message, "Something went wrong. Please try again.", true);
+    }
+  } catch (error) {
+    setMessage(message, "Could not reach the server. Is the backend running?", true);
+  }
+}
+
+// *** NEW *** (MDT-18)
+document.getElementById("settings-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const message = document.getElementById("settings-message");
+  const raw = document.getElementById("settings-max-hours").value.trim();
+
+  // An empty box means "no limit"
+  if (raw === "") {
+    await saveDailyLimit(null);
+    return;
+  }
+
+  const hours = Number(raw);
+  if (!(hours > 0 && hours <= 24)) {
+    setMessage(message, "Enter a number of hours more than 0 and at most 24.", true);
+    return;
+  }
+  await saveDailyLimit(hours);
+});
+
+// *** NEW *** (MDT-18)
+document.getElementById("settings-remove").addEventListener("click", async function () {
+  await saveDailyLimit(null);
+});
+
 window.addEventListener("hashchange", showCurrentView);
 
 // On page load, check whether a saved token is still valid
