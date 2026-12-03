@@ -134,6 +134,38 @@ class UnscheduledWorkResponse(BaseModel):
 
 
 # *** NEW ***
+# *** NEW *** (MDT-37) one incomplete assignment as shown on the dashboard
+class DashboardAssignment(BaseModel):
+    id: int
+    title: str
+    course_name: str
+    due_date: date
+    estimated_hours: float
+    # Negative when overdue, 0 when due today
+    days_left: int
+
+
+# *** NEW *** (MDT-37) progress for one course
+class DashboardCourse(BaseModel):
+    course_id: int
+    name: str
+    completed: int
+    total: int
+
+
+# *** NEW *** (MDT-37)
+class DashboardResponse(BaseModel):
+    today: date
+    total_assignments: int
+    completed_assignments: int
+    percent_complete: int
+    hours_remaining: float
+    overdue: list[DashboardAssignment]
+    due_this_week: list[DashboardAssignment]
+    later: list[DashboardAssignment]
+    courses: list[DashboardCourse]
+
+
 class ScheduleResponse(BaseModel):
     start_date: date
     end_date: date
