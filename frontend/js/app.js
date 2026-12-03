@@ -17,7 +17,10 @@ const DAY_NAMES = [
 function setMessage(element, text, isError) {
   // textContent (not innerHTML) so server text can never inject HTML
   element.textContent = text;
-  element.style.color = isError ? "crimson" : "green";
+  // *** NEW *** (MDT-63) colours come from the stylesheet (.message.success / .message.error)
+  element.classList.add("message");
+  element.classList.toggle("error", Boolean(isError));
+  element.classList.toggle("success", !isError && text !== "");
 }
 
 function saveToken(token) {
@@ -45,6 +48,15 @@ function toIsoDate(dateObject) {
 function parseIsoDate(text) {
   const parts = text.split("-");
   return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
+// *** NEW *** (MDT-63) "2026-12-03" becomes "Thu, Dec 3" for display (the API still uses ISO dates)
+function formatFriendlyDate(isoDate) {
+  return parseIsoDate(isoDate).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 // *** NEW ***
@@ -111,11 +123,20 @@ async function loadCourses() {
   }
 }
 
+// *** NEW *** (MDT-63) the logged-in user's assignments by id, filled by renderAssignments
+let assignmentsById = {};
+
 function renderAssignments(assignments) {
   const tableBody = document.getElementById("assignment-rows");
   const table = document.getElementById("assignment-table");
   const emptyText = document.getElementById("assignment-empty");
   tableBody.replaceChildren();
+
+  // *** NEW *** (MDT-63) remember each assignment so a dashboard row can open it for editing
+  assignmentsById = {};
+  for (const assignment of assignments) {
+    assignmentsById[assignment.id] = assignment;
+  }
 
   if (assignments.length === 0) {
     table.hidden = true;
@@ -135,7 +156,8 @@ function renderAssignments(assignments) {
     const cells = [
       assignment.title,
       coursesById[assignment.course_id] || "Unknown course",
-      assignment.due_date,
+      // *** NEW *** (MDT-63) friendly date
+      formatFriendlyDate(assignment.due_date),
       assignment.estimated_hours + " h",
     ];
     for (const text of cells) {
@@ -146,9 +168,12 @@ function renderAssignments(assignments) {
       row.appendChild(cell);
     }
 
-    // *** NEW *** (MDT-26) status column
+    // *** NEW *** (MDT-26) status column; (MDT-63) shown as a coloured pill
     const statusCell = document.createElement("td");
-    statusCell.textContent = assignment.is_completed ? "Done" : "To do";
+    const statusPill = document.createElement("span");
+    statusPill.className = assignment.is_completed ? "pill done" : "pill";
+    statusPill.textContent = assignment.is_completed ? "Done" : "To do";
+    statusCell.appendChild(statusPill);
     row.appendChild(statusCell);
 
     // *** NEW *** (MDT-26) buttons: complete/reopen, edit, delete
@@ -157,6 +182,8 @@ function renderAssignments(assignments) {
 
     const completeButton = document.createElement("button");
     completeButton.type = "button";
+    // *** NEW *** (MDT-63) button styles
+    completeButton.className = "secondary small";
     completeButton.textContent = assignment.is_completed ? "Mark not done" : "Mark done";
     completeButton.addEventListener("click", function () {
       toggleAssignmentComplete(assignment);
@@ -165,6 +192,8 @@ function renderAssignments(assignments) {
 
     const editButton = document.createElement("button");
     editButton.type = "button";
+    // *** NEW *** (MDT-63)
+    editButton.className = "secondary small";
     editButton.textContent = "Edit";
     editButton.addEventListener("click", function () {
       startEditingAssignment(assignment);
@@ -173,6 +202,8 @@ function renderAssignments(assignments) {
 
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
+    // *** NEW *** (MDT-63)
+    deleteButton.className = "danger small";
     deleteButton.textContent = "Delete";
     deleteButton.addEventListener("click", function () {
       deleteAssignment(assignment);
@@ -351,8 +382,12 @@ function renderAvailability(blocks) {
     }
 
     const actionCell = document.createElement("td");
+    // *** NEW *** (MDT-63) right-aligned like the assignment buttons
+    actionCell.classList.add("actions");
     const removeButton = document.createElement("button");
     removeButton.type = "button";
+    // *** NEW *** (MDT-63)
+    removeButton.className = "danger small";
     removeButton.textContent = "Remove";
     removeButton.addEventListener("click", function () {
       removeAvailabilityBlock(block.id);
@@ -398,40 +433,57 @@ function renderSchedule(data) {
 
   gridWrap.hidden = false;
 
+  // *** NEW *** (MDT-63) today's column is highlighted
+  const todayKey = toIsoDate(new Date());
+
   // One column per day of the 7-day plan
   for (let offset = 0; offset < 7; offset++) {
     const dayKey = addDaysIso(data.start_date, offset);
 
     const headerCell = document.createElement("th");
-    headerCell.textContent = formatDayLabel(dayKey);
+    // *** NEW *** (MDT-63) the label sits in a span so the highlighter stroke fits the text
+    const headerLabel = document.createElement("span");
+    headerLabel.textContent = dayKey === todayKey ? formatDayLabel(dayKey) + " (today)" : formatDayLabel(dayKey);
+    headerCell.appendChild(headerLabel);
     header.appendChild(headerCell);
 
     const bodyCell = document.createElement("td");
+    if (dayKey === todayKey) {
+      headerCell.classList.add("today");
+      bodyCell.classList.add("today");
+    }
     const daySessions = data.sessions.filter(function (session) {
       return session.day === dayKey;
     });
 
     if (daySessions.length === 0) {
-      bodyCell.textContent = "-";
+      // *** NEW *** (MDT-63) a quiet dash instead of plain text
+      const dash = document.createElement("span");
+      dash.className = "day-empty";
+      dash.textContent = "—";
+      bodyCell.appendChild(dash);
     }
 
     for (const session of daySessions) {
+      // *** NEW *** (MDT-63) time, title, and course on separate lines
       const sessionBox = document.createElement("div");
       sessionBox.className = "session";
-      let text =
-        formatTime(session.start_time) +
-        " to " +
-        formatTime(session.end_time) +
-        ": " +
-        session.title +
-        " (" +
-        session.course_name +
-        ")";
       if (session.is_overdue) {
-        text += " - overdue";
         sessionBox.classList.add("overdue");
       }
-      sessionBox.textContent = text;
+
+      const timeLine = document.createElement("span");
+      timeLine.className = "session-time";
+      timeLine.textContent = formatTime(session.start_time) + " to " + formatTime(session.end_time);
+      sessionBox.appendChild(timeLine);
+
+      sessionBox.appendChild(document.createTextNode(session.title));
+
+      const courseLine = document.createElement("span");
+      courseLine.className = "session-course";
+      courseLine.textContent = session.is_overdue ? session.course_name + ", overdue" : session.course_name;
+      sessionBox.appendChild(courseLine);
+
       bodyCell.appendChild(sessionBox);
     }
 
@@ -439,7 +491,9 @@ function renderSchedule(data) {
   }
 
   let summaryText =
-    "Scheduled " + data.scheduled_hours + " hours between " + data.start_date + " and " + data.end_date + ".";
+    // *** NEW *** (MDT-63) friendly dates
+    "Scheduled " + data.scheduled_hours + " hours from " + formatFriendlyDate(data.start_date) +
+    " to " + formatFriendlyDate(data.end_date) + ".";
   if (data.unscheduled.length === 0) {
     summaryText += " Everything fits in your available time.";
   }
@@ -454,7 +508,8 @@ function renderSchedule(data) {
   for (const item of data.unscheduled) {
     const listItem = document.createElement("li");
     let text =
-      item.title + " (" + item.course_name + "), due " + item.due_date + ": " + item.hours_short + " h short";
+      // *** NEW *** (MDT-63) friendly date
+      item.title + " (" + item.course_name + "), due " + formatFriendlyDate(item.due_date) + ": " + item.hours_short + " h short";
     if (item.is_overdue) {
       text += " - overdue";
       listItem.classList.add("overdue");
@@ -472,8 +527,18 @@ async function loadSchedule() {
     startInput.value = toIsoDate(new Date());
   }
 
+  // *** NEW *** (MDT-63) when the plan starts today, send the current time so time that
+  // has already passed today is skipped (no sessions at 9:00 when it's already 21:00)
+  let url = "/schedule?start=" + encodeURIComponent(startInput.value);
+  const nowDate = new Date();
+  if (startInput.value === toIsoDate(nowDate)) {
+    const hours = String(nowDate.getHours()).padStart(2, "0");
+    const minutes = String(nowDate.getMinutes()).padStart(2, "0");
+    url += "&now=" + encodeURIComponent(hours + ":" + minutes);
+  }
+
   try {
-    const response = await authFetch("/schedule?start=" + encodeURIComponent(startInput.value));
+    const response = await authFetch(url);
     const data = await response.json();
 
     if (response.status === 200) {
@@ -548,6 +613,8 @@ function showLoggedOutView() {
   document.getElementById("schedule-message").textContent = "";
   document.getElementById("schedule-start").value = "";
   coursesById = {};
+  // *** NEW *** (MDT-63)
+  assignmentsById = {};
   // *** NEW *** (MDT-26) don't leave the form in edit mode for the next person who logs in
   stopEditingAssignment();
   // *** NEW *** (MDT-38)
@@ -586,20 +653,8 @@ async function loadCurrentUser() {
   }
 }
 
-// ----- API connection check (from MDT-41) -----
-const checkButton = document.getElementById("check-api");
-const statusText = document.getElementById("api-status");
-
-checkButton.addEventListener("click", async function () {
-  statusText.textContent = "Checking...";
-  try {
-    const response = await fetch(API_URL + "/health");
-    const data = await response.json();
-    statusText.textContent = "Backend says: " + data.status;
-  } catch (error) {
-    statusText.textContent = "Could not reach the backend.";
-  }
-});
+// ❌ DELETED: (MDT-63) the "Check API connection" debugging button from MDT-41 was removed from the page,
+// so its click handler is removed too. The deploy pipeline's health check now covers this.
 
 // ----- Registration form (MDT-7) -----
 const registerForm = document.getElementById("register-form");
@@ -908,6 +963,16 @@ function describeDaysLeft(daysLeft) {
   return daysLeft + " days left";
 }
 
+// *** NEW *** (MDT-63) jumps from the dashboard to the Assignments page with the assignment loaded in the form
+function openAssignmentForEditing(assignmentId) {
+  const assignment = assignmentsById[assignmentId];
+  if (!assignment) {
+    return;
+  }
+  window.location.hash = "#assignments";
+  startEditingAssignment(assignment);
+}
+
 // *** NEW *** (MDT-38) fills one dashboard table with assignments
 function fillDashboardRows(tbodyId, items) {
   const tbody = document.getElementById(tbodyId);
@@ -917,10 +982,23 @@ function fillDashboardRows(tbodyId, items) {
     if (item.days_left < 0) {
       row.classList.add("overdue-row");
     }
+    // *** NEW *** (MDT-63) clicking a row (or pressing Enter on it) opens that assignment for editing
+    row.classList.add("clickable");
+    row.tabIndex = 0;
+    row.title = "Edit " + item.title;
+    row.addEventListener("click", function () {
+      openAssignmentForEditing(item.id);
+    });
+    row.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        openAssignmentForEditing(item.id);
+      }
+    });
     const cells = [
       item.title,
       item.course_name,
-      item.due_date,
+      // *** NEW *** (MDT-63) friendly date
+      formatFriendlyDate(item.due_date),
       describeDaysLeft(item.days_left),
       item.estimated_hours + " h",
     ];
@@ -988,18 +1066,19 @@ function renderDashboard(data) {
   for (const course of data.courses) {
     const row = document.createElement("tr");
 
+    // *** NEW *** (MDT-63) the course name with its progress bar underneath, then the count
     const nameCell = document.createElement("td");
-    nameCell.textContent = course.name;
+    const nameText = document.createElement("div");
+    nameText.textContent = course.name;
+    nameCell.appendChild(nameText);
+    const percent = course.total === 0 ? 0 : Math.round((course.completed * 100) / course.total);
+    nameCell.appendChild(makeProgressBar(percent));
     row.appendChild(nameCell);
 
     const countCell = document.createElement("td");
+    countCell.className = "nowrap";
     countCell.textContent = course.completed + " of " + course.total;
     row.appendChild(countCell);
-
-    const barCell = document.createElement("td");
-    const percent = course.total === 0 ? 0 : Math.round((course.completed * 100) / course.total);
-    barCell.appendChild(makeProgressBar(percent));
-    row.appendChild(barCell);
 
     courseRows.appendChild(row);
   }

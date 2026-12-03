@@ -1,0 +1,344 @@
+/* *** NEW *** (MDT-63) StudyStack stylesheet
+   One look for every page. The single signature touch is the yellow highlighter stroke,
+   used only to mark "where you are": the current page in the navbar and today's column
+   in the schedule. Everything else stays quiet. */
+
+:root {
+  --paper: #f6f7f9;        /* page background */
+  --surface: #ffffff;      /* panels */
+  --ink: #1b2440;          /* main text */
+  --ink-muted: #5b6478;    /* secondary text */
+  --rule: #dadfe8;         /* borders and table lines */
+  --blue: #2b4fd8;         /* buttons and links */
+  --blue-dark: #1f3cae;
+  --highlighter: #ffe34d;  /* signature: "where you are" */
+  --green: #1f8a5b;        /* done */
+  --red: #c62f3b;          /* overdue and delete */
+  --radius: 10px;
+  --radius-small: 6px;
+  --heading: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+h1, h2, h3 {
+  font-family: var(--heading);
+  line-height: 1.2;
+  margin: 0 0 8px;
+}
+h2 { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+
+a { color: var(--blue); }
+p { margin: 0 0 12px; }
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ----- Top bar ----- */
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--heading);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand svg { width: 30px; height: 30px; }
+
+#main-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  overflow-x: auto;
+}
+#main-nav a {
+  color: var(--ink-muted);
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: var(--radius-small);
+  white-space: nowrap;
+}
+#main-nav a:hover { color: var(--ink); background: var(--paper); }
+/* The highlighter stroke: a yellow band across the lower half of the word */
+#main-nav a.active {
+  color: var(--ink);
+  font-weight: 700;
+  background: linear-gradient(transparent 52%, var(--highlighter) 52%, var(--highlighter) 88%, transparent 88%);
+}
+.user-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+#user-email { color: var(--ink); font-weight: 700; }
+
+/* ----- Page layout ----- */
+
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+.page-intro { color: var(--ink-muted); max-width: 70ch; margin-bottom: 24px; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+.panel > h3 { margin-bottom: 12px; }
+
+/* Forms on the left, the list on the right */
+.two-column {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+/* Dashboard: lists of work in the wide column, course progress in the narrow one */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr minmax(240px, 300px);
+  gap: 20px;
+  align-items: start;
+}
+/* Assignments page: the two forms side by side, the list full width underneath */
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 2fr;
+  gap: 20px;
+  align-items: start;
+}
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+/* Lets wide tables scroll inside their panel instead of stretching the page on phones */
+.two-column > *, .dashboard-grid > *, .form-row > * { min-width: 0; }
+
+/* ----- Forms ----- */
+
+.field { margin-bottom: 14px; }
+.field label {
+  display: block;
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+.field .hint { color: var(--ink-muted); font-size: 0.85rem; margin-top: 4px; }
+input, select {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-small);
+  padding: 9px 11px;
+}
+input:focus, select:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px rgba(43, 79, 216, 0.18); }
+.inline-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.inline-form .field { margin-bottom: 0; }
+.inline-form input { width: auto; }
+
+/* ----- Buttons ----- */
+
+button {
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: var(--radius-small);
+  padding: 9px 16px;
+  border: 1px solid var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+button:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+button.secondary { background: var(--surface); color: var(--ink); border-color: var(--rule); }
+button.secondary:hover { background: var(--paper); border-color: var(--ink-muted); }
+button.danger { background: var(--surface); color: var(--red); border-color: var(--rule); }
+button.danger:hover { background: #fdf0f1; border-color: var(--red); }
+button.small { padding: 5px 10px; font-size: 0.85rem; }
+.button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ----- Messages under forms (set by setMessage in app.js) ----- */
+
+.message { min-height: 1.5em; margin: 10px 0 0; font-size: 0.95rem; }
+.message.success { color: var(--green); }
+.message.error { color: var(--red); }
+
+/* ----- Tables ----- */
+
+/* position: relative keeps hidden screen-reader labels inside the scrolling area */
+.table-wrap { overflow-x: auto; position: relative; }
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  padding: 8px 12px;
+  border-bottom: 2px solid var(--rule);
+}
+td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+/* Titles and course names may wrap; dates, hours, and statuses stay on one line */
+td + td + td, .nowrap { white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+td.actions { white-space: nowrap; text-align: right; }
+td.actions button { margin-left: 4px; }
+.empty-text { color: var(--ink-muted); margin: 0; }
+
+/* Completed assignments are greyed out and crossed through (MDT-26) */
+tr.completed td.info { color: var(--ink-muted); text-decoration: line-through; }
+
+/* Status pills */
+.pill {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #eef1f6;
+  color: var(--ink-muted);
+}
+.pill.done { background: #e3f4ec; color: var(--green); }
+.pill.overdue { background: #fbe9eb; color: var(--red); }
+
+/* ----- Dashboard (MDT-38) ----- */
+
+/* One panel with four figures, separated by rules */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  margin-bottom: 20px;
+}
+.stat { padding: 18px 22px; border-left: 1px solid var(--rule); }
+.stat:first-child { border-left: none; }
+.stat-value { font-family: var(--heading); font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.stat-label { color: var(--ink-muted); font-size: 0.9rem; }
+.stat.warning .stat-value { color: var(--red); }
+
+.progress { background: #e8ebf1; border-radius: 999px; height: 12px; overflow: hidden; }
+.progress-fill { background: var(--green); height: 100%; width: 0%; border-radius: 999px; transition: width 0.4s ease; }
+.progress.small { height: 8px; width: 100%; margin-top: 6px; }
+table.course-progress td { vertical-align: top; }
+#dashboard-progress-text { font-weight: 700; margin-bottom: 8px; }
+
+/* Clicking a dashboard row opens that assignment for editing (MDT-63) */
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--paper); }
+tr.overdue-row td { color: var(--red); }
+
+/* ----- Schedule (MDT-35) ----- */
+
+#schedule-grid { table-layout: fixed; min-width: 840px; }
+#schedule-grid th, #schedule-grid td {
+  vertical-align: top;
+  border-left: 1px solid var(--rule);
+  padding: 10px;
+}
+#schedule-grid th:first-child, #schedule-grid td:first-child { border-left: none; }
+#schedule-grid td { height: 140px; }
+/* Today's column gets the highlighter */
+#schedule-grid th.today span {
+  color: var(--ink);
+  background: linear-gradient(transparent 52%, var(--highlighter) 52%, var(--highlighter) 88%, transparent 88%);
+  padding: 0 2px;
+}
+#schedule-grid td.today { background: #fffbe0; }
+.session {
+  background: #eef2fd;
+  border-left: 4px solid var(--blue);
+  border-radius: var(--radius-small);
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+}
+.session-time { font-weight: 700; display: block; }
+.session-course { color: var(--ink-muted); display: block; }
+.session.overdue { background: #fbe9eb; border-left-color: var(--red); }
+.day-empty { color: var(--rule); }
+#schedule-unscheduled-section { border-left: 4px solid var(--red); }
+#schedule-unscheduled li.overdue { color: var(--red); }
+#schedule-summary { color: var(--ink-muted); }
+
+/* ----- Logged-out page ----- */
+
+.welcome {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 48px;
+  align-items: start;
+  padding-top: 24px;
+}
+.welcome h1 { font-size: 2.8rem; letter-spacing: -0.02em; margin-bottom: 16px; }
+.welcome-text p { font-size: 1.1rem; color: var(--ink-muted); max-width: 46ch; }
+.welcome-points { list-style: none; padding: 0; margin: 24px 0 0; }
+.welcome-points li { padding: 10px 0; border-top: 1px solid var(--rule); max-width: 46ch; }
+.welcome-points strong { display: block; }
+.auth-panels .panel { padding: 24px 28px; }
+
+.settings-panel { max-width: 560px; }
+
+/* Text for screen readers only (e.g. names for table columns that only hold buttons) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ----- Small screens ----- */
+
+@media (max-width: 860px) {
+  .two-column, .welcome, .dashboard-grid, .form-row, .field-grid { grid-template-columns: 1fr; }
+  main { padding: 24px 16px 48px; }
+  .topbar-inner { padding: 12px 16px; }
+  .panel { padding: 16px; }
+  .stat-strip { grid-template-columns: repeat(2, 1fr); }
+  .stat:nth-child(3) { border-left: none; }
+  .stat:nth-child(n + 3) { border-top: 1px solid var(--rule); }
+  .topbar-inner { flex-wrap: wrap; gap: 12px; }
+  #main-nav { order: 3; flex-basis: 100%; }
+  .welcome h1 { font-size: 2.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill { transition: none; }
+}

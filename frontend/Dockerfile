@@ -10,5 +10,7 @@ COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 # Static site files
 COPY index.html /usr/share/nginx/html/index.html
 COPY js /usr/share/nginx/html/js
+# *** NEW *** (MDT-63) the stylesheet
+COPY css /usr/share/nginx/html/css
 
 EXPOSE 8080

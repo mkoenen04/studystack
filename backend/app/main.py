@@ -2,7 +2,8 @@ from contextlib import asynccontextmanager
 
 import os
 
-from datetime import date, timedelta
+# *** NEW *** (MDT-63) time added
+from datetime import date, time, timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,7 +22,8 @@ from app.security import (
     verify_password,
 )
 
-from app.scheduler import build_schedule, compute_free_slots
+# *** NEW *** (MDT-63) remove_past_time added
+from app.scheduler import build_schedule, compute_free_slots, remove_past_time
 
 # *** NEW ***
 # Day numbers match the database: 0 = Monday ... 6 = Sunday
@@ -529,6 +531,8 @@ def _session_minutes(session) -> int:
 @app.get("/schedule", response_model=schemas.ScheduleResponse)
 def get_schedule(
     start: date | None = None,
+    # *** NEW *** (MDT-63) the user's current local time; when given, time already gone on the start day is skipped
+    now: time | None = None,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -564,6 +568,10 @@ def get_schedule(
     )
 
     slots = compute_free_slots(blocks, start_date, days=plan_days)
+    # *** NEW *** (MDT-63) the page sends "now" only when the plan starts today,
+    # so sessions are never placed earlier today at a time that has already passed
+    if now is not None:
+        slots = remove_past_time(slots, start_date, now)
     # *** NEW *** (MDT-19) apply the user's daily study limit, if they set one
     max_daily_minutes = (
         round(current_user.max_daily_hours * 60)

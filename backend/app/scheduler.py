@@ -49,6 +49,35 @@ def compute_free_slots(blocks, start_date: date, days: int = 7) -> list[FreeSlot
     return slots
 
 
+# *** NEW *** (MDT-63)
+def remove_past_time(slots: list[FreeSlot], today: date, now: time) -> list[FreeSlot]:
+    """Removes free time that has already passed today.
+
+    Slots on today that ended at or before now are dropped. A slot that is in progress starts
+    at now instead, rounded up to the next 15 minutes so sessions start on a tidy time.
+    Slots on other days are kept as they are.
+    """
+    now_minutes = now.hour * 60 + now.minute
+    # Round up to the next quarter hour (09:07 becomes 09:15; 09:15 stays 09:15)
+    rounded = -(-now_minutes // 15) * 15
+
+    kept: list[FreeSlot] = []
+    for slot in slots:
+        if slot.day != today:
+            kept.append(slot)
+            continue
+        end_minutes = slot.end.hour * 60 + slot.end.minute
+        start_minutes = slot.start.hour * 60 + slot.start.minute
+        if rounded >= end_minutes:
+            # This slot is already over (or too little of it is left)
+            continue
+        if start_minutes < rounded:
+            kept.append(FreeSlot(slot.day, time(rounded // 60, rounded % 60), slot.end))
+        else:
+            kept.append(slot)
+    return kept
+
+
 # *** NEW ***
 @dataclass(frozen=True)
 class StudySession:
