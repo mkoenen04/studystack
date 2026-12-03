@@ -18,6 +18,9 @@
     #main-nav a { text-decoration: none; padding: 4px 8px; color: #1a56c4; }
     #main-nav a.active { font-weight: bold; border-bottom: 3px solid #1a56c4; }
     #nav-user { margin-left: auto; }
+    /* *** NEW *** (MDT-26) completed assignments are greyed out and crossed through */
+    tr.completed td.info { color: #888; text-decoration: line-through; }
+    td.actions button { margin-right: 4px; }
   </style>
 </head>
 <body>
@@ -111,7 +114,8 @@
       </form>
       <p id="course-message"></p>
 
-      <h2>Add an assignment</h2>
+      <!-- *** NEW *** (MDT-26) the same form is used to add and to edit; the id lets app.js change the heading -->
+      <h2 id="assignment-form-heading">Add an assignment</h2>
       <form id="assignment-form">
         <div>
           <label for="assignment-course">Course</label><br>
@@ -129,7 +133,9 @@
           <label for="assignment-hours">Estimated hours</label><br>
           <input type="number" id="assignment-hours" min="0" max="100" step="any">
         </div>
-        <button type="submit">Add assignment</button>
+        <!-- *** NEW *** (MDT-26) the submit button gets an id, and Cancel only shows while editing -->
+        <button type="submit" id="assignment-submit">Add assignment</button>
+        <button type="button" id="assignment-cancel" hidden>Cancel</button>
       </form>
       <p id="assignment-message"></p>
 
@@ -142,6 +148,9 @@
             <th>Course</th>
             <th>Due</th>
             <th>Estimated hours</th>
+            <!-- *** NEW *** (MDT-26) -->
+            <th>Status</th>
+            <th></th>
           </tr>
         </thead>
         <tbody id="assignment-rows"></tbody>

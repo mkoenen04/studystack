@@ -128,6 +128,10 @@ function renderAssignments(assignments) {
 
   for (const assignment of assignments) {
     const row = document.createElement("tr");
+    // *** NEW *** (MDT-26) completed rows are greyed out by the "completed" style
+    if (assignment.is_completed) {
+      row.classList.add("completed");
+    }
     const cells = [
       assignment.title,
       coursesById[assignment.course_id] || "Unknown course",
@@ -136,10 +140,143 @@ function renderAssignments(assignments) {
     ];
     for (const text of cells) {
       const cell = document.createElement("td");
+      // *** NEW *** (MDT-26) only the information cells are crossed through, not the buttons
+      cell.classList.add("info");
       cell.textContent = text;
       row.appendChild(cell);
     }
+
+    // *** NEW *** (MDT-26) status column
+    const statusCell = document.createElement("td");
+    statusCell.textContent = assignment.is_completed ? "Done" : "To do";
+    row.appendChild(statusCell);
+
+    // *** NEW *** (MDT-26) buttons: complete/reopen, edit, delete
+    const actionCell = document.createElement("td");
+    actionCell.classList.add("actions");
+
+    const completeButton = document.createElement("button");
+    completeButton.type = "button";
+    completeButton.textContent = assignment.is_completed ? "Mark not done" : "Mark done";
+    completeButton.addEventListener("click", function () {
+      toggleAssignmentComplete(assignment);
+    });
+    actionCell.appendChild(completeButton);
+
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "Edit";
+    editButton.addEventListener("click", function () {
+      startEditingAssignment(assignment);
+    });
+    actionCell.appendChild(editButton);
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", function () {
+      deleteAssignment(assignment);
+    });
+    actionCell.appendChild(deleteButton);
+
+    row.appendChild(actionCell);
     tableBody.appendChild(row);
+  }
+}
+
+// *** NEW *** (MDT-26) the id of the assignment being edited, or null when the form is adding a new one
+let editingAssignmentId = null;
+// *** NEW *** (MDT-26) whether the assignment being edited is completed, so saving an edit keeps its status
+let editingAssignmentCompleted = false;
+
+// *** NEW *** (MDT-26)
+async function toggleAssignmentComplete(assignment) {
+  const message = document.getElementById("assignment-message");
+  try {
+    // PUT replaces the whole assignment, so send every field with only the status flipped
+    const response = await authFetch("/assignments/" + assignment.id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        course_id: assignment.course_id,
+        title: assignment.title,
+        due_date: assignment.due_date,
+        estimated_hours: assignment.estimated_hours,
+        is_completed: !assignment.is_completed,
+      }),
+    });
+
+    if (response.status === 200) {
+      const verb = assignment.is_completed ? "Marked not done: " : "Marked done: ";
+      setMessage(message, verb + assignment.title, false);
+    } else if (response.status === 404) {
+      setMessage(message, "That assignment no longer exists.", true);
+    } else if (response.status !== 401) {
+      setMessage(message, "Something went wrong. Please try again.", true);
+    }
+    await loadAssignments();
+    // Completed work leaves the schedule, and reopened work comes back
+    await loadSchedule();
+  } catch (error) {
+    setMessage(message, "Could not reach the server. Is the backend running?", true);
+  }
+}
+
+// *** NEW *** (MDT-26)
+function startEditingAssignment(assignment) {
+  // Fill the form with the assignment and switch it into "edit" mode
+  editingAssignmentId = assignment.id;
+  editingAssignmentCompleted = assignment.is_completed;
+  document.getElementById("assignment-course").value = String(assignment.course_id);
+  document.getElementById("assignment-title").value = assignment.title;
+  document.getElementById("assignment-due").value = assignment.due_date;
+  document.getElementById("assignment-hours").value = assignment.estimated_hours;
+
+  document.getElementById("assignment-form-heading").textContent = "Edit assignment: " + assignment.title;
+  document.getElementById("assignment-submit").textContent = "Save changes";
+  document.getElementById("assignment-cancel").hidden = false;
+  setMessage(document.getElementById("assignment-message"), "", false);
+  document.getElementById("assignment-form-heading").scrollIntoView({ behavior: "smooth" });
+}
+
+// *** NEW *** (MDT-26)
+function stopEditingAssignment() {
+  // Clear the form and switch it back to "add" mode
+  editingAssignmentId = null;
+  editingAssignmentCompleted = false;
+  document.getElementById("assignment-title").value = "";
+  document.getElementById("assignment-due").value = "";
+  document.getElementById("assignment-hours").value = "";
+
+  document.getElementById("assignment-form-heading").textContent = "Add an assignment";
+  document.getElementById("assignment-submit").textContent = "Add assignment";
+  document.getElementById("assignment-cancel").hidden = true;
+}
+
+// *** NEW *** (MDT-26)
+async function deleteAssignment(assignment) {
+  const message = document.getElementById("assignment-message");
+  if (!window.confirm('Delete "' + assignment.title + '"? This cannot be undone.')) {
+    return;
+  }
+
+  try {
+    const response = await authFetch("/assignments/" + assignment.id, { method: "DELETE" });
+    if (response.status === 204) {
+      setMessage(message, "Deleted assignment: " + assignment.title, false);
+      // If the deleted assignment was open in the form, leave edit mode
+      if (editingAssignmentId === assignment.id) {
+        stopEditingAssignment();
+      }
+    } else if (response.status === 404) {
+      setMessage(message, "That assignment no longer exists.", true);
+    } else if (response.status !== 401) {
+      setMessage(message, "Something went wrong. Please try again.", true);
+    }
+    await loadAssignments();
+    await loadSchedule();
+  } catch (error) {
+    setMessage(message, "Could not reach the server. Is the backend running?", true);
   }
 }
 
@@ -397,6 +534,8 @@ function showLoggedOutView() {
   document.getElementById("schedule-message").textContent = "";
   document.getElementById("schedule-start").value = "";
   coursesById = {};
+  // *** NEW *** (MDT-26) don't leave the form in edit mode for the next person who logs in
+  stopEditingAssignment();
 }
 
 async function loadCurrentUser() {
@@ -614,26 +753,34 @@ assignmentForm.addEventListener("submit", async function (event) {
     return;
   }
 
-  try {
-    const response = await authFetch("/assignments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        course_id: Number(courseId),
-        title: title,
-        due_date: dueDate,
-        estimated_hours: hours,
-      }),
-    });
-    const data = await response.json();
+  // *** NEW *** (MDT-26) the same form adds a new assignment (POST) or saves an edit (PUT)
+  const isEditing = editingAssignmentId !== null;
+  const body = {
+    course_id: Number(courseId),
+    title: title,
+    due_date: dueDate,
+    estimated_hours: hours,
+  };
+  if (isEditing) {
+    // PUT replaces the whole assignment, so keep its current done / not done status
+    body.is_completed = editingAssignmentCompleted;
+  }
 
-    if (response.status === 201) {
-      setMessage(assignmentMessage, "Added assignment: " + data.title, false);
-      document.getElementById("assignment-title").value = "";
-      document.getElementById("assignment-due").value = "";
-      document.getElementById("assignment-hours").value = "";
+  try {
+    const response = await authFetch(isEditing ? "/assignments/" + editingAssignmentId : "/assignments", {
+      method: isEditing ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    // A 204 or an empty error has no body to read
+    const data = await response.json().catch(function () { return {}; });
+
+    // *** NEW *** (MDT-26) 201 = added, 200 = edit saved
+    if (response.status === 201 || response.status === 200) {
+      const verb = isEditing ? "Saved changes to: " : "Added assignment: ";
+      setMessage(assignmentMessage, verb + data.title, false);
+      stopEditingAssignment();
       await loadAssignments();
-      // *** NEW ***
       await loadSchedule();
     } else if (response.status === 404) {
       setMessage(assignmentMessage, data.detail, true);
@@ -645,6 +792,12 @@ assignmentForm.addEventListener("submit", async function (event) {
   } catch (error) {
     setMessage(assignmentMessage, "Could not reach the server. Is the backend running?", true);
   }
+});
+
+// *** NEW *** (MDT-26) Cancel leaves edit mode without saving
+document.getElementById("assignment-cancel").addEventListener("click", function () {
+  stopEditingAssignment();
+  setMessage(assignmentMessage, "", false);
 });
 
 // ----- Add availability form (MDT-29, overlap message from MDT-30) -----

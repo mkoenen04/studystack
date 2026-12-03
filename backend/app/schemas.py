@@ -52,6 +52,18 @@ class AssignmentCreate(BaseModel):
     model_config = {"str_strip_whitespace": True}
 
 
+# *** NEW ***
+class AssignmentUpdate(BaseModel):
+    # PUT replaces every editable field, so the page always sends the whole assignment
+    course_id: int
+    title: str = Field(min_length=1, max_length=200)
+    due_date: date
+    estimated_hours: float = Field(gt=0, le=100)
+    is_completed: bool
+
+    model_config = {"str_strip_whitespace": True}
+
+
 class AssignmentResponse(BaseModel):
     id: int
     course_id: int

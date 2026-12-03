@@ -246,6 +246,72 @@ def list_assignments(
     )
 
 
+# *** NEW ***
+def _get_own_assignment(db: Session, assignment_id: int, user_id: int) -> models.Assignment:
+    # The assignment must exist AND belong to this user; otherwise act as if it doesn't exist
+    assignment = (
+        db.query(models.Assignment)
+        .filter(
+            models.Assignment.id == assignment_id,
+            models.Assignment.user_id == user_id,
+        )
+        .first()
+    )
+    if assignment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found.",
+        )
+    return assignment
+
+
+# *** NEW ***
+@app.put("/assignments/{assignment_id}", response_model=schemas.AssignmentResponse)
+def update_assignment(
+    assignment_id: int,
+    assignment_in: schemas.AssignmentUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    assignment = _get_own_assignment(db, assignment_id, current_user.id)
+
+    # Moving an assignment to another course: that course must also belong to this user
+    course = (
+        db.query(models.Course)
+        .filter(
+            models.Course.id == assignment_in.course_id,
+            models.Course.user_id == current_user.id,
+        )
+        .first()
+    )
+    if course is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found.",
+        )
+
+    assignment.course_id = course.id
+    assignment.title = assignment_in.title
+    assignment.due_date = assignment_in.due_date
+    assignment.estimated_hours = assignment_in.estimated_hours
+    assignment.is_completed = assignment_in.is_completed
+    db.commit()
+    db.refresh(assignment)
+    return assignment
+
+
+# *** NEW ***
+@app.delete("/assignments/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_assignment(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    assignment = _get_own_assignment(db, assignment_id, current_user.id)
+    db.delete(assignment)
+    db.commit()
+
+
 @app.post(
     "/availability",
     response_model=schemas.AvailabilityResponse,
