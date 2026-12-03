@@ -86,17 +86,19 @@ def _to_time(minutes: int) -> time:
     return time(minutes // 60, minutes % 60)
 
 
-# *** NEW ***
-def build_schedule(assignments, slots, start_date: date) -> ScheduleResult:
+# *** NEW *** (MDT-19) max_daily_minutes added; None keeps the old behaviour (no daily limit)
+def build_schedule(assignments, slots, start_date: date, max_daily_minutes: int | None = None) -> ScheduleResult:
     """Plans study sessions using earliest-deadline-first.
 
     assignments: anything with id, due_date, and estimated_hours (only incomplete ones should be passed in).
     slots: free slots from compute_free_slots.
     start_date: the first day of the planning window. Assignments due before it are overdue.
+    max_daily_minutes: the most study time to plan on any one day, or None for no limit.
 
     Slots are filled in time order. In each slot, the assignment with the earliest due date that
     still needs time and can still be done by its due date gets the time first. Overdue assignments
-    are scheduled first and may use any slot. Work that does not fit is returned as unscheduled.
+    are scheduled first and may use any slot. Once a day reaches the daily limit, the rest of that
+    day's free time is left empty. Work that does not fit is returned as unscheduled.
     """
     # Minutes each assignment still needs (at least 1, so a tiny estimate is never lost)
     remaining = {
@@ -106,6 +108,8 @@ def build_schedule(assignments, slots, start_date: date) -> ScheduleResult:
     ordered = sorted(assignments, key=lambda assignment: (assignment.due_date, assignment.id))
 
     sessions: list[StudySession] = []
+    # *** NEW *** (MDT-19) minutes already planned on each day, so the daily limit is shared by all of that day's slots
+    planned_per_day: dict[date, int] = {}
 
     for slot in sorted(slots, key=lambda slot: (slot.day, slot.start)):
         cursor = _to_minutes(slot.start)
@@ -122,7 +126,15 @@ def build_schedule(assignments, slots, start_date: date) -> ScheduleResult:
                 # Too late for this assignment; leave the time for the next one
                 continue
 
-            used = min(remaining[assignment.id], slot_end - cursor)
+            # *** NEW *** (MDT-19) how much more can go on this day without passing the limit
+            room = slot_end - cursor
+            if max_daily_minutes is not None:
+                room = min(room, max_daily_minutes - planned_per_day.get(slot.day, 0))
+                if room <= 0:
+                    # The day is full; skip the rest of this slot
+                    break
+
+            used = min(remaining[assignment.id], room)
             sessions.append(
                 StudySession(
                     assignment_id=assignment.id,
@@ -133,6 +145,8 @@ def build_schedule(assignments, slots, start_date: date) -> ScheduleResult:
             )
             remaining[assignment.id] -= used
             cursor += used
+            # *** NEW *** (MDT-19)
+            planned_per_day[slot.day] = planned_per_day.get(slot.day, 0) + used
 
     unscheduled = [
         UnscheduledWork(assignment_id=assignment.id, minutes=remaining[assignment.id])

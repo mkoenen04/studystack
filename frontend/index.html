@@ -69,6 +69,8 @@
       <a href="#schedule" id="nav-schedule">Schedule</a>
       <a href="#assignments" id="nav-assignments">Assignments</a>
       <a href="#availability" id="nav-availability">Availability</a>
+      <!-- *** NEW *** (MDT-18) -->
+      <a href="#settings" id="nav-settings">Settings</a>
       <span id="nav-user">Logged in as <strong id="user-email"></strong></span>
       <button id="logout-button" type="button">Log out</button>
     </nav>
@@ -199,6 +201,23 @@
         </thead>
         <tbody id="availability-rows"></tbody>
       </table>
+    </section>
+
+    <!-- *** NEW *** (MDT-18) settings view -->
+    <section id="view-settings" class="view" hidden>
+      <h2>Settings</h2>
+      <h3>Daily study limit</h3>
+      <p>The most hours the schedule will plan on any one day, even if you have more free time. Leave it empty for no limit.</p>
+      <p id="settings-current"></p>
+      <form id="settings-form">
+        <div>
+          <label for="settings-max-hours">Maximum study hours per day</label><br>
+          <input type="number" id="settings-max-hours" min="0.25" max="24" step="0.25" placeholder="No limit">
+        </div>
+        <button type="submit">Save limit</button>
+        <button type="button" id="settings-remove">Remove limit</button>
+      </form>
+      <p id="settings-message"></p>
     </section>
   </div>
 
